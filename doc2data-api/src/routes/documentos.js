@@ -23,6 +23,7 @@ async function buscarDocumento(id, usuarioId) {
     .select('*')
     .eq('id', id)
     .eq('enviado_por', usuarioId)
+    .is('excluido_em', null)
     .maybeSingle();
   throwIfError(error);
   if (!data) throw new AppError(404, 'Documento não encontrado');
@@ -109,7 +110,9 @@ router.get(
   asyncHandler(async (req, res) => {
     const { page, limit, from, to } = parsePagination(req.query);
 
-    let query = admin.from('documentos').select(SELECT, { count: 'exact' }).eq('enviado_por', req.user.id);
+    let query = admin.from('documentos').select(SELECT, { count: 'exact' })
+      .eq('enviado_por', req.user.id)
+      .is('excluido_em', null);
 
     if (req.query.status) {
       if (!config.statusDocumento.includes(req.query.status)) {
@@ -145,6 +148,7 @@ router.get(
       )
       .eq('id', id)
       .eq('enviado_por', req.user.id)
+      .is('excluido_em', null)
       .maybeSingle();
     throwIfError(error);
     if (!data) throw new AppError(404, 'Documento não encontrado');
@@ -169,7 +173,12 @@ router.patch(
     }
     if (!Object.keys(update).length) throw new AppError(400, 'Nenhum campo para atualizar');
 
-    const { data, error } = await admin.from('documentos').update(update).eq('id', id).eq('enviado_por', req.user.id).select(SELECT).maybeSingle();
+    const { data, error } = await admin.from('documentos').update(update)
+      .eq('id', id)
+      .eq('enviado_por', req.user.id)
+      .is('excluido_em', null)
+      .select(SELECT)
+      .maybeSingle();
     throwIfError(error, { fk: 'canal_id ou tipo_documento_id não existe' });
     if (!data) throw new AppError(404, 'Documento não encontrado');
     res.json(data);
@@ -186,16 +195,41 @@ router.post(
   })
 );
 
-// DELETE /documentos/:id  (bloqueado se o documento já foi exportado)
+// Exclusão LÓGICA: o documento some de todas as telas do usuário (lista, conferência,
+// assistente e novas planilhas), mas o registro e o arquivo continuam guardados no banco.
+// Planilhas que já foram geradas não mudam.
+async function excluirDocumentos(ids, usuarioId) {
+  const { data, error } = await admin
+    .from('documentos')
+    .update({ excluido_em: new Date().toISOString() })
+    .in('id', ids)
+    .eq('enviado_por', usuarioId)
+    .is('excluido_em', null)
+    .select('id');
+  throwIfError(error);
+  return data.map((d) => d.id);
+}
+
+// POST /documentos/excluir  { "ids": ["...", "..."] }  (até 100 de uma vez)
+router.post(
+  '/excluir',
+  asyncHandler(async (req, res) => {
+    const ids = req.body?.ids;
+    if (!Array.isArray(ids) || !ids.length || ids.length > 100) {
+      throw new AppError(400, 'Envie ids: uma lista de 1 a 100 documentos');
+    }
+    const unicos = [...new Set(ids.map((id, i) => requireUuid(id, `ids[${i}]`)))];
+    const excluidos = await excluirDocumentos(unicos, req.user.id);
+    res.json({ excluidos });
+  })
+);
+
+// DELETE /documentos/:id
 router.delete(
   '/:id',
   asyncHandler(async (req, res) => {
-    const documento = await buscarDocumento(requireUuid(req.params.id, 'id'), req.user.id);
-
-    const { error } = await admin.from('documentos').delete().eq('id', documento.id);
-    throwIfError(error, { fk: 'Este documento já foi usado em uma exportação e não pode ser excluído' });
-
-    await admin.storage.from(BUCKET).remove([documento.caminho_arquivo]);
+    const excluidos = await excluirDocumentos([requireUuid(req.params.id, 'id')], req.user.id);
+    if (!excluidos.length) throw new AppError(404, 'Documento não encontrado');
     res.status(204).end();
   })
 );

@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { ChevronLeft, ChevronRight, RotateCw, Search, Sparkles } from 'lucide-react'
+import { ChevronLeft, ChevronRight, RotateCw, Search, Sparkles, Trash2 } from 'lucide-react'
 import { api, type StatusDocumento } from '../lib/api'
 import { nomeCanal, useCatalogos, useContagens } from '../lib/consultas'
 import { fmt, STATUS } from '../lib/format'
 import { useProcessador } from '../lib/processador'
+import { ExcluirDocumentos, type DocParaExcluir } from '../components/ExcluirDocumentos'
 import { Botao, Caixa, Cabecalho, Carregando, Entrada as Campo, Falha, Painel, Seletor, SeloStatus, Vazio, useAvisos } from '../components/ui'
 
 const ABAS: (StatusDocumento | '')[] = ['', 'recebido', 'processando', 'extraido', 'validado', 'rejeitado', 'erro']
@@ -27,6 +28,7 @@ export function Documentos() {
   const canalId = params.get('canal') ?? ''
   const [busca, setBusca] = useState(params.get('busca') ?? '')
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set())
+  const [excluindo, setExcluindo] = useState<DocParaExcluir[] | null>(null)
 
   // Busca com atraso para não disparar uma requisição por tecla
   useEffect(() => {
@@ -61,11 +63,13 @@ export function Documentos() {
   const docs = consulta.data?.dados ?? []
   const total = consulta.data?.paginacao.total ?? 0
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA))
-  const selecionaveis = docs.filter((d) => LEGIVEIS.includes(d.status))
-  const todosMarcados = selecionaveis.length > 0 && selecionaveis.every((d) => selecionados.has(d.id))
+  const todosMarcados = docs.length > 0 && docs.every((d) => selecionados.has(d.id))
+  const marcados = docs.filter((d) => selecionados.has(d.id))
+  // Dos marcados, só "recebido" e "erro" podem ir para a leitura
+  const marcadosLegiveis = marcados.filter((d) => LEGIVEIS.includes(d.status) && !estados[d.id])
 
   function lerSelecionados() {
-    const ids = [...selecionados]
+    const ids = marcadosLegiveis.map((d) => d.id)
     enfileirar(ids)
     setSelecionados(new Set())
     avisar(`${ids.length} na fila de leitura.`, 'info')
@@ -86,10 +90,20 @@ export function Documentos() {
         titulo="Documentos"
         descricao="Tudo o que entrou, em que pé está, e a leitura pela IA."
         acoes={
-          selecionados.size > 0 && (
-            <Botao variante="primario" onClick={lerSelecionados} icone={<Sparkles className="size-4" />}>
-              Ler {selecionados.size} com IA
-            </Botao>
+          marcados.length > 0 && (
+            <>
+              <span className="text-[12.5px] text-ink-3 mr-1">
+                {marcados.length} {marcados.length === 1 ? 'marcado' : 'marcados'}
+              </span>
+              <Botao variante="perigo" onClick={() => setExcluindo(marcados)} icone={<Trash2 className="size-4" />}>
+                Excluir
+              </Botao>
+              {marcadosLegiveis.length > 0 && (
+                <Botao variante="primario" onClick={lerSelecionados} icone={<Sparkles className="size-4" />}>
+                  Ler {marcadosLegiveis.length} com IA
+                </Botao>
+              )}
+            </>
           )
         }
       />
@@ -155,14 +169,12 @@ export function Documentos() {
               <thead>
                 <tr className="text-left text-[11px] uppercase tracking-[0.08em] text-ink-3 border-b border-rule">
                   <th className="pl-5 pr-2 py-3 w-8">
-                    {selecionaveis.length > 0 && (
-                      <Caixa
-                        label="Marcar todos que podem ser lidos"
-                        checked={todosMarcados}
-                        indeterminate={!todosMarcados && selecionaveis.some((d) => selecionados.has(d.id))}
-                        onChange={(v) => setSelecionados(v ? new Set(selecionaveis.map((d) => d.id)) : new Set())}
-                      />
-                    )}
+                    <Caixa
+                      label="Marcar todos desta página"
+                      checked={todosMarcados}
+                      indeterminate={!todosMarcados && marcados.length > 0}
+                      onChange={(v) => setSelecionados(v ? new Set(docs.map((d) => d.id)) : new Set())}
+                    />
                   </th>
                   <th className="px-2 py-3 font-medium">Arquivo</th>
                   <th className="px-2 py-3 font-medium hidden md:table-cell">Tipo</th>
@@ -184,9 +196,7 @@ export function Documentos() {
                       className={clsx('cursor-pointer hover:bg-paper/70 transition-colors', lendo && 'scanline')}
                     >
                       <td className="pl-5 pr-2 py-3">
-                        {legivel && (
-                          <Caixa label={`Marcar ${d.nome_arquivo}`} checked={selecionados.has(d.id)} onChange={(v) => alternar(d.id, v)} />
-                        )}
+                        <Caixa label={`Marcar ${d.nome_arquivo}`} checked={selecionados.has(d.id)} onChange={(v) => alternar(d.id, v)} />
                       </td>
                       <td className="px-2 py-3 max-w-[280px]">
                         <Link to={`/documentos/${d.id}`} onClick={(e) => e.stopPropagation()} className="font-medium truncate block hover:underline underline-offset-4">
@@ -208,22 +218,32 @@ export function Documentos() {
                           </p>
                         )}
                       </td>
-                      <td className="pl-2 pr-5 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                        {legivel && (
-                          <Botao
-                            tamanho="sm"
-                            variante={d.status === 'erro' ? 'secundario' : 'fantasma'}
-                            onClick={() => enfileirar([d.id])}
-                            icone={d.status === 'erro' ? <RotateCw className="size-3.5" /> : <Sparkles className="size-3.5" />}
+                      <td className="pl-2 pr-5 py-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <div className="inline-flex items-center gap-2 justify-end">
+                          {legivel && (
+                            <Botao
+                              tamanho="sm"
+                              variante={d.status === 'erro' ? 'secundario' : 'fantasma'}
+                              onClick={() => enfileirar([d.id])}
+                              icone={d.status === 'erro' ? <RotateCw className="size-3.5" /> : <Sparkles className="size-3.5" />}
+                            >
+                              {d.status === 'erro' ? 'Reler' : 'Ler'}
+                            </Botao>
+                          )}
+                          {d.status === 'extraido' && (
+                            <Link to={`/documentos/${d.id}`} className="text-[13px] font-medium text-stamp hover:underline underline-offset-4">
+                              Conferir →
+                            </Link>
+                          )}
+                          <button
+                            onClick={() => setExcluindo([d])}
+                            className="p-1.5 rounded-[6px] text-ink-3 hover:text-err hover:bg-err-soft transition-colors"
+                            aria-label={`Excluir ${d.nome_arquivo}`}
+                            title="Excluir"
                           >
-                            {d.status === 'erro' ? 'Reler' : 'Ler'}
-                          </Botao>
-                        )}
-                        {d.status === 'extraido' && (
-                          <Link to={`/documentos/${d.id}`} className="text-[13px] font-medium text-stamp hover:underline underline-offset-4">
-                            Conferir →
-                          </Link>
-                        )}
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   )
@@ -249,6 +269,20 @@ export function Documentos() {
           </div>
         )}
       </Painel>
+
+      {excluindo && (
+        <ExcluirDocumentos
+          docs={excluindo}
+          aoFechar={() => setExcluindo(null)}
+          aoExcluir={(ids) =>
+            setSelecionados((s) => {
+              const n = new Set(s)
+              ids.forEach((id) => n.delete(id))
+              return n
+            })
+          }
+        />
+      )}
     </>
   )
 }

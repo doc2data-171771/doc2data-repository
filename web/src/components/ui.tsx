@@ -29,13 +29,14 @@ export function Logo({ className, tamanho = 'md' }: { className?: string; tamanh
 
 // ---------------------------------------------------------------- botões e campos
 
-type Variante = 'primario' | 'secundario' | 'fantasma' | 'perigo' | 'ok'
+type Variante = 'primario' | 'secundario' | 'fantasma' | 'perigo' | 'perigoForte' | 'ok'
 
 const VARIANTES: Record<Variante, string> = {
   primario: 'bg-stamp text-white border-stamp hover:brightness-110 shadow-[inset_0_1px_0_rgb(255_255_255/0.15)]',
   secundario: 'bg-sunk/50 text-ink border-rule-strong hover:bg-sunk',
   fantasma: 'bg-transparent text-ink-2 border-transparent hover:bg-sunk hover:text-ink',
   perigo: 'bg-transparent text-err border-err/40 hover:bg-err-soft',
+  perigoForte: 'bg-err text-white border-err hover:brightness-110 shadow-[inset_0_1px_0_rgb(255_255_255/0.15)]',
   ok: 'bg-ok text-white border-ok hover:brightness-110',
 }
 
@@ -257,6 +258,49 @@ export function Caixa({ checked, indeterminate, onChange, label }: { checked: bo
       onClick={(e) => e.stopPropagation()}
       className="size-4 accent-[var(--stamp)] cursor-pointer align-middle"
     />
+  )
+}
+
+/** Interruptor liga/desliga, com título e explicação ao lado. */
+export function Interruptor({ ligado, aoMudar, titulo, descricao, id }: { ligado: boolean; aoMudar: (v: boolean) => void; titulo: string; descricao?: ReactNode; id: string }) {
+  return (
+    <div className="flex items-start justify-between gap-6 py-3.5">
+      <label htmlFor={id} className="min-w-0 cursor-pointer">
+        <span className="block text-[13.5px] font-medium">{titulo}</span>
+        {descricao && <span className="block text-[12.5px] text-ink-3 mt-0.5">{descricao}</span>}
+      </label>
+      <button
+        id={id}
+        type="button"
+        role="switch"
+        aria-checked={ligado}
+        onClick={() => aoMudar(!ligado)}
+        className={clsx(
+          'relative shrink-0 mt-0.5 h-5 w-9 rounded-full border transition-colors cursor-pointer',
+          ligado ? 'bg-stamp border-stamp' : 'bg-sunk border-rule-strong',
+        )}
+      >
+        <span
+          className={clsx(
+            'absolute top-1/2 -translate-y-1/2 size-3.5 rounded-full bg-white shadow transition-[left]',
+            ligado ? 'left-[18px]' : 'left-[2px]',
+          )}
+        />
+      </button>
+    </div>
+  )
+}
+
+/** Caixa de alerta vermelha usada nos avisos de ações que não têm volta. */
+export function AvisoPerigo({ titulo, children }: { titulo: string; children?: ReactNode }) {
+  return (
+    <div className="flex gap-3 px-3.5 py-3 rounded-[8px] bg-err-soft text-err border border-err/25" role="alert">
+      <AlertTriangle className="size-4 shrink-0 mt-0.5" />
+      <div className="text-[13px] leading-relaxed">
+        <p className="font-semibold">{titulo}</p>
+        {children && <div className="opacity-90 mt-0.5">{children}</div>}
+      </div>
+    </div>
   )
 }
 

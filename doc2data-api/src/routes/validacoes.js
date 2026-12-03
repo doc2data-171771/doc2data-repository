@@ -41,6 +41,7 @@ router.post(
       .select('id, status')
       .eq('id', documentoId)
       .eq('enviado_por', req.user.id)
+      .is('excluido_em', null)
       .maybeSingle();
     throwIfError(e2);
     if (!doc) throw new AppError(404, 'Dados extraídos não encontrados');

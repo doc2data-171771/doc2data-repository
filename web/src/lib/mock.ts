@@ -315,6 +315,34 @@ export function criarMock(): Backend {
       const i = registros.findIndex((x) => x.doc.id === id)
       if (i >= 0) registros.splice(i, 1)
     },
+    async excluirDocumentos(ids) {
+      await espera(400)
+      const excluidos = ids.filter((id) => registros.some((r) => r.doc.id === id))
+      for (const id of excluidos) registros.splice(registros.findIndex((r) => r.doc.id === id), 1)
+      return { excluidos }
+    },
+
+    async atualizarConta({ nome }) {
+      await espera(300)
+      if (!nome.trim()) throw new ApiError(400, 'nome é obrigatório')
+      usuarioAtual = { ...usuarioAtual, nome: nome.trim() }
+      return usuarioAtual
+    },
+    async trocarSenha(senhaAtual, novaSenha) {
+      await espera(500)
+      if (novaSenha.length < 8) throw new ApiError(400, 'A nova senha deve ter pelo menos 8 caracteres')
+      if (novaSenha === senhaAtual) throw new ApiError(400, 'A nova senha precisa ser diferente da atual')
+      return { access_token: 'demo', refresh_token: 'demo', expires_at: Math.floor(Date.now() / 1000) + 3600, usuario: usuarioAtual }
+    },
+    async sairDeTodos() {
+      await espera(300)
+    },
+    async excluirConta(senha) {
+      await espera(600)
+      if (!senha) throw new ApiError(400, 'senha é obrigatório')
+      const i = usuarios.findIndex((u) => u.id === usuarioAtual.id)
+      if (i >= 0) usuarios.splice(i, 1)
+    },
 
     async prepararUpload(arquivos) {
       await espera(250)

@@ -4,6 +4,7 @@ import { useAuth } from './lib/auth'
 import { Shell } from './components/Shell'
 import { Assistente } from './pages/Assistente'
 import { Conferencia } from './pages/Conferencia'
+import { Configuracoes } from './pages/Configuracoes'
 import { Documento } from './pages/Documento'
 import { Documentos } from './pages/Documentos'
 import { Entrada } from './pages/Entrada'
@@ -36,6 +37,7 @@ export default function App() {
           <Route path="conferencia" element={<Conferencia />} />
           <Route path="assistente" element={<Assistente />} />
           <Route path="planilhas" element={<Planilhas />} />
+          <Route path="configuracoes" element={<Configuracoes />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

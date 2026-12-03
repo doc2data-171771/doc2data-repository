@@ -133,6 +133,8 @@ export interface Backend {
   obterDocumento(id: string): Promise<DocumentoDetalhe>
   atualizarDocumento(id: string, dados: { tipo_documento_id?: string | null; canal_id?: string | null }): Promise<Documento>
   excluirDocumento(id: string): Promise<void>
+  /** Exclusão lógica: some da visão do usuário, mas continua guardado no banco. */
+  excluirDocumentos(ids: string[]): Promise<{ excluidos: string[] }>
   prepararUpload(arquivos: NovoArquivo[]): Promise<UploadPreparado[]>
   enviarArquivo(preparado: UploadPreparado, arquivo: File): Promise<void>
   processar(id: string): Promise<{ processamento: Processamento; dados_extraidos: DadosExtraidos }>
@@ -142,6 +144,11 @@ export interface Backend {
   linkExportacao(id: string): Promise<string>
   listarCanais(): Promise<Catalogo[]>
   listarTipos(): Promise<Catalogo[]>
+  // Conta
+  atualizarConta(dados: { nome: string }): Promise<Usuario>
+  trocarSenha(senhaAtual: string, novaSenha: string): Promise<Sessao>
+  sairDeTodos(): Promise<void>
+  excluirConta(senha: string): Promise<void>
   /** Assistente: a IA analisa os dados extraídos dos documentos do usuário e responde à instrução. */
   perguntar(pergunta: string, documentoIds?: string[]): Promise<{ resposta: string; documentos_analisados: number }>
 }
@@ -266,6 +273,7 @@ export const apiReal: Backend = {
   obterDocumento: (id) => request(`/documentos/${id}`),
   atualizarDocumento: (id, dados) => request(`/documentos/${id}`, { method: 'PATCH', body: json(dados) }),
   excluirDocumento: (id) => request(`/documentos/${id}`, { method: 'DELETE' }),
+  excluirDocumentos: (ids) => request('/documentos/excluir', { method: 'POST', body: json({ ids }) }),
 
   prepararUpload: async (arquivos) => {
     const r = await request<{ arquivos: UploadPreparado[] }>('/documentos/upload-url', {
@@ -302,6 +310,12 @@ export const apiReal: Backend = {
 
   listarCanais: async () => (await request<{ dados: Catalogo[] }>('/canais')).dados,
   listarTipos: async () => (await request<{ dados: Catalogo[] }>('/tipos-documento')).dados,
+
+  atualizarConta: (dados) => request('/conta', { method: 'PATCH', body: json(dados) }),
+  trocarSenha: (senhaAtual, novaSenha) =>
+    request('/conta/senha', { method: 'POST', body: json({ senha_atual: senhaAtual, nova_senha: novaSenha }) }),
+  sairDeTodos: () => request('/conta/sair-de-todos', { method: 'POST' }),
+  excluirConta: (senha) => request('/conta', { method: 'DELETE', body: json({ senha }) }),
 
   perguntar: (pergunta, documentoIds) =>
     request('/assistente', { method: 'POST', body: json({ pergunta, documento_ids: documentoIds?.length ? documentoIds : undefined }) }),

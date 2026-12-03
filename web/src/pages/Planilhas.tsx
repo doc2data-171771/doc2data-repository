@@ -6,6 +6,7 @@ import { api, extracaoAtual, type Formato } from '../lib/api'
 import { nomeCanal } from '../lib/consultas'
 import { fmt, partePrincipal, valorPrincipal } from '../lib/format'
 import { Botao, Caixa, Cabecalho, Carregando, Falha, Painel, Selo, Vazio, mensagemDe, useAvisos } from '../components/ui'
+import { usePreferencias } from '../lib/preferencias'
 
 function baixar(url: string) {
   const a = document.createElement('a')
@@ -20,7 +21,8 @@ function baixar(url: string) {
 export function Planilhas() {
   const qc = useQueryClient()
   const avisar = useAvisos()
-  const [formato, setFormato] = useState<Formato>('xlsx')
+  const { formatoPlanilha } = usePreferencias()
+  const [formato, setFormato] = useState<Formato>(formatoPlanilha)
   const [marcados, setMarcados] = useState<Set<string> | null>(null) // null = todos
 
   const validados = useQuery({

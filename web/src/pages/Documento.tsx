@@ -7,7 +7,9 @@ import { api, extracaoAtual, type Dados } from '../lib/api'
 import { chaveDe, montarDados, textosIniciais } from '../lib/campos'
 import { nomeCanal, useCatalogos } from '../lib/consultas'
 import { alertaDoCampo, alertasDoServidor, fmt, LIMIAR_CONFIANCA, rotuloCampo, tipoDoCampo } from '../lib/format'
+import { usePreferencias } from '../lib/preferencias'
 import { useProcessador } from '../lib/processador'
+import { ExcluirDocumentos } from '../components/ExcluirDocumentos'
 import { Botao, Carimbo, Carregando, Confianca, Entrada, Falha, Modal, Rotulo, Seletor, SeloStatus, mensagemDe, useAvisos } from '../components/ui'
 import { Visualizador } from '../components/Visualizador'
 
@@ -18,6 +20,8 @@ export function Documento() {
   const avisar = useAvisos()
   const { tipos } = useCatalogos()
   const { estados, enfileirar } = useProcessador()
+  const { avancarAposConferir } = usePreferencias()
+  const [excluindo, setExcluindo] = useState(false)
 
   const consulta = useQuery({
     queryKey: ['documento', id],
@@ -76,10 +80,10 @@ export function Documento() {
       if (r.documento.status === 'validado') {
         setCarimbou(true)
         avisar('Conferido.')
-        if (proximo) setTimeout(() => navegar(`/documentos/${proximo.id}`), 650)
+        if (proximo && avancarAposConferir) setTimeout(() => navegar(`/documentos/${proximo.id}`), 650)
       } else {
         avisar('Documento rejeitado.', 'info')
-        if (proximo) navegar(`/documentos/${proximo.id}`)
+        if (proximo && avancarAposConferir) navegar(`/documentos/${proximo.id}`)
       }
     },
     onError: (e) => avisar(mensagemDe(e), 'erro'),
@@ -179,6 +183,9 @@ export function Documento() {
             </Botao>
           </div>
         )}
+        <Botao tamanho="sm" variante="perigo" onClick={() => setExcluindo(true)} icone={<Trash2 className="size-3.5" />}>
+          Excluir
+        </Botao>
       </div>
 
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
@@ -460,6 +467,14 @@ export function Documento() {
         </div>
         <Entrada id="motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Escreva o motivo" autoFocus onKeyDown={(e) => e.key === 'Enter' && rejeitar()} />
       </Modal>
+
+      {excluindo && (
+        <ExcluirDocumentos
+          docs={[doc]}
+          aoFechar={() => setExcluindo(false)}
+          aoExcluir={() => navegar(proximo ? `/documentos/${proximo.id}` : '/documentos', { replace: true })}
+        />
+      )}
     </div>
   )
 }

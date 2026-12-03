@@ -22,6 +22,7 @@ router.post(
         .select('id')
         .eq('status', 'validado')
         .eq('enviado_por', req.user.id)
+        .is('excluido_em', null)
         .order('data_envio', { ascending: false })
         .limit(500);
       throwIfError(error);
@@ -36,7 +37,8 @@ router.post(
         .from('documentos')
         .select('id', { count: 'exact', head: true })
         .in('id', documentoIds)
-        .eq('enviado_por', req.user.id);
+        .eq('enviado_por', req.user.id)
+        .is('excluido_em', null);
       throwIfError(error);
       if (count !== documentoIds.length) throw new AppError(404, 'Algum documento não foi encontrado');
     }

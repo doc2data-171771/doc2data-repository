@@ -25,6 +25,7 @@ Status do documento: `recebido` → `processando` → `extraido` → `validado` 
 ### 1. Banco (Supabase)
 1. No **SQL Editor**, rode `../supabase/migrations/20261112000746_cria_tabelas_base.sql`.
 2. Rode `../supabase/complementar.sql` (cria os buckets `documentos` e `exportacoes`, índices e cadastros iniciais).
+3. Rode as outras migrations de `../supabase/migrations/`, em ordem de data (a `20261202000000_exclusao_de_documentos.sql` cria a coluna `documentos.excluido_em`, usada pela exclusão de documentos).
 
 > As tabelas estão com RLS ligado e sem políticas. Por isso a API usa a chave **service_role** (só no servidor). Ela ignora o RLS, então o isolamento entre contas é feito pela API.
 
@@ -73,6 +74,8 @@ Todas as rotas (exceto `/health` e `/auth/*`) exigem o header `Authorization: Be
    O `dados_extraidos_id` vem em `POST .../processar` ou em `GET /documentos/:id`.
 7. **Exportar:** `POST /exportacoes` com `{ "formato": "xlsx", "documento_ids": ["..."] }` ou `{ "formato": "csv", "todos_validados": true }` → devolve `download_url` (link válido por 1 hora). A planilha usa o dado corrigido na conferência quando houver.
 8. **Assistente:** `POST /assistente` com `{ "pergunta": "Some o valor das notas de novembro", "documento_ids": ["..."] }` (`documento_ids` é opcional) → devolve `{ "resposta": "...", "documentos_analisados": 12 }`. Usa até 100 documentos já lidos pela IA, só da conta logada.
+9. **Excluir documentos:** `POST /documentos/excluir` com `{ "ids": ["...", "..."] }` (até 100) ou `DELETE /documentos/:id`. A exclusão é **lógica**: preenche `documentos.excluido_em` e o documento some de todas as rotas (lista, detalhe, conferência, assistente e novas planilhas). O registro e o arquivo continuam no banco; planilhas já geradas não mudam.
+10. **Conta:** `PATCH /conta` `{ "nome" }` muda o nome; `POST /conta/senha` `{ "senha_atual", "nova_senha" }` troca a senha e devolve uma sessão nova; `POST /conta/sair-de-todos` encerra a sessão em todos os aparelhos; `DELETE /conta` `{ "senha" }` exclui a conta (o login é bloqueado, o e-mail fica livre para um novo cadastro e todos os documentos ficam com `excluido_em`; nada é apagado do banco).
 
 ## Endpoints
 
@@ -83,7 +86,8 @@ Todas as rotas (exceto `/health` e `/auth/*`) exigem o header `Authorization: Be
 | `GET /me` | qualquer logado |
 | `GET /canais`, `GET /tipos-documento` | qualquer logado |
 | `POST/PATCH /canais`, `POST/PATCH /tipos-documento` | perfil `admin` no banco (contas criadas pelo cadastro não têm) |
-| `POST /documentos/upload-url`, `GET /documentos`, `GET/PATCH/DELETE /documentos/:id`, `POST /documentos/:id/processar` | dono do documento |
+| `PATCH /conta`, `POST /conta/senha`, `POST /conta/sair-de-todos`, `DELETE /conta` | a própria conta |
+| `POST /documentos/upload-url`, `GET /documentos`, `GET/PATCH/DELETE /documentos/:id`, `POST /documentos/excluir`, `POST /documentos/:id/processar` | dono do documento |
 | `POST /validacoes` | dono do documento |
 | `POST/GET /exportacoes`, `GET /exportacoes/:id/download` | dono da exportação |
 | `POST /assistente` | qualquer logado (analisa só os próprios documentos) |

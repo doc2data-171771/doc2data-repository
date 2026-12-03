@@ -10,6 +10,7 @@ const documentosRoutes = require('./routes/documentos');
 const validacoesRoutes = require('./routes/validacoes');
 const exportacoesRoutes = require('./routes/exportacoes');
 const assistenteRoutes = require('./routes/assistente');
+const contaRoutes = require('./routes/conta');
 
 const app = express();
 
@@ -25,6 +26,7 @@ app.use('/auth', authRoutes);
 // ---- Tudo abaixo exige login ----
 app.use(authenticate);
 app.get('/me', (req, res) => res.json(req.user));
+app.use('/conta', contaRoutes);
 app.use('/canais', canaisRouter);
 app.use('/tipos-documento', tiposDocumentoRouter);
 app.use('/documentos', documentosRoutes);

@@ -1,26 +1,14 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { type ReactNode } from 'react'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import clsx from 'clsx'
-import { FileStack, Inbox, LayoutGrid, LogOut, Moon, ScanLine, Sheet, Sparkles, Sun } from 'lucide-react'
+import { FileStack, Inbox, LayoutGrid, LogOut, Moon, ScanLine, Settings, Sheet, Sparkles, Sun } from 'lucide-react'
 import { MODO_DEMO } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useContagens } from '../lib/consultas'
 import { fmt } from '../lib/format'
+import { definirPreferencia, temaEfetivo, usePreferencias } from '../lib/preferencias'
 import { useProcessador } from '../lib/processador'
 import { Logo } from './ui'
-
-function useTema() {
-  const [escuro, setEscuro] = useState(() => document.documentElement.classList.contains('dark'))
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', escuro)
-    try {
-      localStorage.setItem('doc2data.tema', escuro ? 'escuro' : 'claro')
-    } catch {
-      /* ignora */
-    }
-  }, [escuro])
-  return [escuro, setEscuro] as const
-}
 
 function ItemNav({ para, icone, children, contador, destaque }: { para: string; icone: ReactNode; children: ReactNode; contador?: number; destaque?: boolean }) {
   return (
@@ -62,7 +50,8 @@ function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
 
 export function Shell() {
   const { usuario, sair } = useAuth()
-  const [escuro, setEscuro] = useTema()
+  const { tema } = usePreferencias()
+  const escuro = temaEfetivo(tema) === 'escuro'
   const { data: contagens } = useContagens()
   const { ativos } = useProcessador()
   const aConferir = contagens?.porStatus.extraido ?? 0
@@ -83,12 +72,15 @@ export function Shell() {
         <ItemNav para="/assistente" icone={<Sparkles />}>Assistente IA</ItemNav>
         <ItemNav para="/planilhas" icone={<Sheet />}>Planilhas</ItemNav>
       </Secao>
+      <Secao titulo="Conta">
+        <ItemNav para="/configuracoes" icone={<Settings />}>Configurações</ItemNav>
+      </Secao>
     </>
   )
 
   const botaoTema = (
     <button
-      onClick={() => setEscuro(!escuro)}
+      onClick={() => definirPreferencia('tema', escuro ? 'claro' : 'escuro')}
       className="p-1.5 rounded-[6px] text-ink-3 hover:text-ink hover:bg-sunk"
       aria-label={escuro ? 'Usar tema claro' : 'Usar tema escuro'}
       title={escuro ? 'Tema claro' : 'Tema escuro'}
@@ -117,14 +109,16 @@ export function Shell() {
               Modo demonstração: dados fictícios, nada é salvo.
             </p>
           )}
-          <div className="flex items-center gap-2 px-1.5 py-1.5">
-            <div className="size-6 rounded-full bg-gradient-to-br from-stamp to-[#a855f7] text-white grid place-items-center text-[10px] font-semibold shrink-0">
-              {usuario ? fmt.iniciais(usuario.nome) : '?'}
-            </div>
-            <div className="min-w-0 flex-1 leading-tight">
-              <p className="text-[12.5px] font-medium truncate">{usuario?.nome}</p>
-              <p className="text-[11px] text-ink-3 truncate">{usuario?.email}</p>
-            </div>
+          <div className="flex items-center gap-1 px-1.5 py-1.5">
+            <Link to="/configuracoes" className="flex items-center gap-2 min-w-0 flex-1 rounded-[6px] -ml-1 pl-1 py-0.5 hover:bg-sunk/60" title="Configurações da conta">
+              <div className="size-6 rounded-full bg-gradient-to-br from-stamp to-[#a855f7] text-white grid place-items-center text-[10px] font-semibold shrink-0">
+                {usuario ? fmt.iniciais(usuario.nome) : '?'}
+              </div>
+              <div className="min-w-0 flex-1 leading-tight">
+                <p className="text-[12.5px] font-medium truncate">{usuario?.nome}</p>
+                <p className="text-[11px] text-ink-3 truncate">{usuario?.email}</p>
+              </div>
+            </Link>
             {botaoTema}
             {botaoSair}
           </div>

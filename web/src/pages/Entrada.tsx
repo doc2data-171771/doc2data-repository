@@ -8,6 +8,7 @@ import { nomeCanal, useCatalogos } from '../lib/consultas'
 import { fmt } from '../lib/format'
 import { useProcessador } from '../lib/processador'
 import { Botao, BotaoLink, Cabecalho, Painel, Rotulo, Seletor, mensagemDe, useAvisos } from '../components/ui'
+import { usePreferencias } from '../lib/preferencias'
 
 type Etapa = 'pronto' | 'invalido' | 'enviando' | 'enviado' | 'falhou'
 
@@ -46,7 +47,8 @@ export function Entrada() {
   const [arrastando, setArrastando] = useState(false)
   const [canalId, setCanalId] = useState('')
   const [tipoId, setTipoId] = useState('')
-  const [lerAgora, setLerAgora] = useState(true)
+  const { lerAoEnviar } = usePreferencias()
+  const [lerAgora, setLerAgora] = useState(lerAoEnviar)
   const [enviando, setEnviando] = useState(false)
 
   const canalEfetivo = canalId || canais.find((c) => c.nome === 'upload_web')?.id || ''

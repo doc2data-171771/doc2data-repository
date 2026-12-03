@@ -72,6 +72,8 @@ Todas as rotas, exceto `/health` e `/auth/*`, exigem o header `Authorization: Be
 | `POST /validacoes` | Aprova, corrige ou rejeita os dados extraídos |
 | `POST /exportacoes` | Gera a planilha (`xlsx` ou `csv`) e devolve o link para baixar |
 | `POST /assistente` | A IA analisa os dados dos documentos da conta e responde à instrução |
+| `POST /documentos/excluir` | Exclui documentos da visão do usuário (fica guardado no banco) |
+| `PATCH /conta`, `POST /conta/senha`, `DELETE /conta` | Nome, troca de senha e exclusão da conta |
 | `GET /canais`, `GET /tipos-documento` | Cadastros para classificar documentos |
 
 A lista completa, com exemplos de requisição, está em [`doc2data-api/README.md`](doc2data-api/README.md).
@@ -117,7 +119,8 @@ VITE_MOCK=false
 
 1. No **SQL Editor** do Supabase, rode `supabase/migrations/20261112000746_cria_tabelas_base.sql`.
 2. Rode `supabase/complementar.sql` (buckets do Storage, índices e cadastros iniciais).
-3. Pronto: as contas são criadas pela própria tela de cadastro.
+3. Rode as demais migrations de `supabase/migrations/`, em ordem de data.
+4. Pronto: as contas são criadas pela própria tela de cadastro.
 
 ## Publicação na Vercel
 
@@ -141,4 +144,6 @@ Para a API, cadastre as variáveis de ambiente em **Settings → Environment Var
 - Arquivos aceitos: PDF, PNG, JPG e WEBP, de até 20 MB cada.
 - A leitura com IA é feita um documento por vez e tem tempo limite de 60 segundos na Vercel. Se o Gemini estiver sobrecarregado, a leitura falha e pode ser refeita.
 - O cadastro confirma o e-mail na hora, sem link de verificação.
+- Excluir um documento (ou a conta) é uma **exclusão lógica**: some da tela para sempre, mas o registro continua no banco (`documentos.excluido_em`).
+- Tema e preferências (tela Configurações) ficam salvos no navegador, não na conta.
 - A validação grava em duas etapas (`validacoes` e `documentos.status`) sem transação. Se uma falhar, a API devolve erro e a validação pode ser refeita.

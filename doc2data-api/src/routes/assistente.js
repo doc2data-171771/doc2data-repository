@@ -27,6 +27,7 @@ router.post(
         'id, nome_arquivo, status, data_envio, tipos_documento(nome), processamentos(status, iniciado_em, dados_extraidos(dados, confianca, validacoes(status, dados_corrigidos, validado_em)))'
       )
       .eq('enviado_por', req.user.id)
+      .is('excluido_em', null)
       .in('status', ['extraido', 'validado', 'rejeitado']);
     if (ids?.length) query = query.in('id', ids.map((id, i) => requireUuid(id, `documento_ids[${i}]`)));
 

@@ -5,6 +5,7 @@ import './index.css'
 import App from './App.tsx'
 import { ApiError, MODO_DEMO, usarBackend } from './lib/api'
 import { AuthProvider } from './lib/auth'
+import { aplicarTema } from './lib/preferencias'
 import { ProcessadorProvider } from './lib/processador'
 import { AvisosProvider } from './components/ui'
 
@@ -12,13 +13,7 @@ import { AvisosProvider } from './components/ui'
 if (MODO_DEMO) usarBackend((await import('./lib/mock')).criarMock())
 
 // Tema salvo (antes do primeiro desenho, para não piscar)
-try {
-  const tema = localStorage.getItem('doc2data.tema')
-  const escuro = tema ? tema === 'escuro' : true // escuro por padrão, como o Linear
-  document.documentElement.classList.toggle('dark', escuro)
-} catch {
-  /* ignora */
-}
+aplicarTema()
 
 const queryClient = new QueryClient({
   defaultOptions: {
