@@ -273,7 +273,12 @@ export const apiReal: Backend = {
 
   listarDocumentos: (f = {}) => request(`/documentos${qs({ ...f })}`),
   obterDocumento: (id) => request(`/documentos/${id}`),
-  listarComDados: (f = {}) => request(`/documentos${qs({ ...f, completo: 1 })}`),
+  async listarComDados(f = {}) {
+    const r = await request<Paginado<DocumentoDetalhe>>(`/documentos${qs({ ...f, completo: 1 })}`)
+    // shortcut: API publicada antes do completo=1 devolve sem processamentos; busca um por um. Tirar quando todas as APIs estiverem atualizadas.
+    if (r.dados.some((d) => !d.processamentos)) r.dados = await Promise.all(r.dados.map((d) => apiReal.obterDocumento(d.id)))
+    return r
+  },
   atualizarDocumento: (id, dados) => request(`/documentos/${id}`, { method: 'PATCH', body: json(dados) }),
   excluirDocumento: (id) => request(`/documentos/${id}`, { method: 'DELETE' }),
   excluirDocumentos: (ids) => request('/documentos/excluir', { method: 'POST', body: json({ ids }) }),
