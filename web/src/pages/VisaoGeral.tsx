@@ -1,0 +1,120 @@
+import { Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { ArrowUpRight, Inbox, ScanLine } from 'lucide-react'
+import clsx from 'clsx'
+import { api } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { nomeCanal, useContagens } from '../lib/consultas'
+import { fmt } from '../lib/format'
+import { BotaoLink, Cabecalho, Carregando, Falha, Painel, SeloStatus, Vazio } from '../components/ui'
+
+function saudacao() {
+  const h = new Date().getHours()
+  return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'
+}
+
+export function VisaoGeral() {
+  const { usuario } = useAuth()
+  const contagens = useContagens()
+  const recentes = useQuery({ queryKey: ['documentos', 'recentes'], queryFn: () => api.listarDocumentos({ limit: 8 }) })
+
+  const c = contagens.data?.porStatus
+  const primeiroNome = usuario?.nome.split(' ')[0] ?? ''
+
+  return (
+    <>
+      <Cabecalho
+        sobretitulo={new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}
+        titulo={
+          <>
+            {saudacao()}, <span className="text-stamp">{primeiroNome}</span>.
+          </>
+        }
+        descricao={
+          c
+            ? c.extraido > 0
+              ? `Há ${c.extraido} ${c.extraido === 1 ? 'documento esperando' : 'documentos esperando'} a sua conferência.`
+              : 'Nada esperando conferência agora.'
+            : undefined
+        }
+        acoes={
+          <>
+            <BotaoLink para="/documentos?enviar=1" icone={<Inbox className="size-4" />}>
+              Enviar documentos
+            </BotaoLink>
+            <BotaoLink para="/conferencia" variante="primario" icone={<ScanLine className="size-4" />}>
+              Conferir agora
+            </BotaoLink>
+          </>
+        }
+      />
+
+      {contagens.isError && <Falha erro={contagens.error} tentar={() => contagens.refetch()} />}
+
+      {/* Números do dia */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
+        {(
+          [
+            ['A conferir', c?.extraido, 'text-warn', 'bg-warn', '/conferencia'],
+            ['Para ler', c?.recebido, 'text-info', 'bg-info', '/documentos?status=recebido'],
+            ['Conferidos', c?.validado, 'text-ok', 'bg-ok', '/planilhas'],
+            ['Falharam na leitura', c?.erro, 'text-err', 'bg-err', '/documentos?status=erro'],
+          ] as const
+        ).map(([rotulo, valor, cor, ponto, para]) => (
+          <Link
+            key={rotulo}
+            to={para}
+            className="group px-5 py-4 rounded-[10px] border border-rule bg-paper/40 hover:border-rule-strong hover:bg-sunk/40 transition-colors"
+          >
+            <p className="text-xs text-ink-3 flex items-center gap-2">
+              <span className={clsx('size-1.5 rounded-full', ponto)} />
+              <span className="flex-1">{rotulo}</span>
+              <ArrowUpRight className="size-3.5 opacity-0 group-hover:opacity-100 transition" />
+            </p>
+            <p className={clsx('text-[32px] font-semibold tracking-[-0.03em] leading-none mt-2 tnum', valor ? cor : 'text-ink-3')}>{valor ?? '·'}</p>
+          </Link>
+        ))}
+      </div>
+
+      <div>
+        <Painel
+          titulo="Chegaram por último"
+          acoes={
+            <Link to="/documentos" className="text-xs text-ink-2 hover:text-ink underline underline-offset-4">
+              Ver todos
+            </Link>
+          }
+        >
+          {recentes.isLoading && <Carregando />}
+          {recentes.isError && (
+            <div className="p-4">
+              <Falha erro={recentes.error} tentar={() => recentes.refetch()} />
+            </div>
+          )}
+          {recentes.data?.dados.length === 0 && (
+            <div className="p-5">
+              <Vazio titulo="Mesa vazia">Envie os primeiros documentos pela Entrada.</Vazio>
+            </div>
+          )}
+          <ul className="divide-y divide-rule">
+            {recentes.data?.dados.map((d) => (
+              <li key={d.id}>
+                <Link to={`/documentos/${d.id}`} className="flex items-center gap-4 px-5 py-3 hover:bg-paper/60 transition-colors">
+                  <span className="font-mono text-[11px] text-ink-3 w-16 shrink-0 tnum whitespace-nowrap">{fmt.relativo(d.data_envio)}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium truncate">{d.nome_arquivo}</p>
+                    <p className="text-xs text-ink-3 truncate">
+                      {d.tipos_documento?.nome ?? 'Tipo a definir'} · {nomeCanal(d.canais?.nome)}
+                    </p>
+                  </div>
+                  <SeloStatus status={d.status} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Painel>
+
+      </div>
+    </>
+  )
+}

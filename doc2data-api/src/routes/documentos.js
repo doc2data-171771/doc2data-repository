@@ -2,7 +2,6 @@ const crypto = require('crypto');
 const express = require('express');
 const config = require('../config');
 const { admin } = require('../supabase');
-const { requirePerfil } = require('../middlewares/auth');
 const { AppError, asyncHandler, throwIfError } = require('../utils/errors');
 const {
   requireString,
@@ -16,9 +15,18 @@ const { processarDocumento } = require('../services/extracao');
 const router = express.Router();
 const BUCKET = config.buckets.documentos;
 const SELECT = '*, canais(id, nome), tipos_documento(id, nome), enviado:profiles(id, nome)';
+const SELECT_COMPLETO = `${SELECT}, processamentos(*, dados_extraidos(*, validacoes(*, validador:profiles(id, nome))))`;
+const porInicioDesc = (a, b) => new Date(b.iniciado_em) - new Date(a.iniciado_em);
 
-async function buscarDocumento(id) {
-  const { data, error } = await admin.from('documentos').select('*').eq('id', id).maybeSingle();
+// Cada usuário só enxerga os documentos que ele mesmo enviou.
+async function buscarDocumento(id, usuarioId) {
+  const { data, error } = await admin
+    .from('documentos')
+    .select('*')
+    .eq('id', id)
+    .eq('enviado_por', usuarioId)
+    .is('excluido_em', null)
+    .maybeSingle();
   throwIfError(error);
   if (!data) throw new AppError(404, 'Documento não encontrado');
   return data;
@@ -36,7 +44,6 @@ async function urlAssinada(caminho, nomeArquivo) {
 // ou vários: { arquivos: [ {...}, {...} ] }  (lote, até 50)
 router.post(
   '/upload-url',
-  requirePerfil('admin', 'operador'),
   asyncHandler(async (req, res) => {
     const lista = Array.isArray(req.body?.arquivos) ? req.body.arquivos : [req.body];
     if (!lista.length || lista.length > 50) {
@@ -99,13 +106,17 @@ router.post(
   })
 );
 
-// GET /documentos?status=&canal_id=&tipo_documento_id=&busca=&page=&limit=
+// GET /documentos?status=&canal_id=&tipo_documento_id=&busca=&page=&limit=&completo=1
+// completo=1 já traz os dados extraídos de cada documento (evita uma requisição por documento).
 router.get(
   '/',
   asyncHandler(async (req, res) => {
     const { page, limit, from, to } = parsePagination(req.query);
 
-    let query = admin.from('documentos').select(SELECT, { count: 'exact' });
+    const completo = req.query.completo === '1';
+    let query = admin.from('documentos').select(completo ? SELECT_COMPLETO : SELECT, { count: 'exact' })
+      .eq('enviado_por', req.user.id)
+      .is('excluido_em', null);
 
     if (req.query.status) {
       if (!config.statusDocumento.includes(req.query.status)) {
@@ -124,6 +135,7 @@ router.get(
 
     const { data, error, count } = await query.order('data_envio', { ascending: false }).range(from, to);
     throwIfError(error);
+    if (completo) data.forEach((d) => (d.processamentos = (d.processamentos || []).sort(porInicioDesc)));
 
     res.json({ dados: data, paginacao: { page, limit, total: count } });
   })
@@ -137,16 +149,16 @@ router.get(
     const { data, error } = await admin
       .from('documentos')
       .select(
-        `${SELECT}, processamentos(*, dados_extraidos(*, validacoes(*, validador:profiles(id, nome))))`
+        SELECT_COMPLETO
       )
       .eq('id', id)
+      .eq('enviado_por', req.user.id)
+      .is('excluido_em', null)
       .maybeSingle();
     throwIfError(error);
     if (!data) throw new AppError(404, 'Documento não encontrado');
 
-    data.processamentos = (data.processamentos || []).sort(
-      (a, b) => new Date(b.iniciado_em) - new Date(a.iniciado_em)
-    );
+    data.processamentos = (data.processamentos || []).sort(porInicioDesc);
     data.download_url = await urlAssinada(data.caminho_arquivo, data.nome_arquivo);
     res.json(data);
   })
@@ -155,7 +167,6 @@ router.get(
 // PATCH /documentos/:id  { "canal_id"?, "tipo_documento_id"? }
 router.patch(
   '/:id',
-  requirePerfil('admin', 'operador'),
   asyncHandler(async (req, res) => {
     const id = requireUuid(req.params.id, 'id');
     const update = {};
@@ -165,7 +176,12 @@ router.patch(
     }
     if (!Object.keys(update).length) throw new AppError(400, 'Nenhum campo para atualizar');
 
-    const { data, error } = await admin.from('documentos').update(update).eq('id', id).select(SELECT).maybeSingle();
+    const { data, error } = await admin.from('documentos').update(update)
+      .eq('id', id)
+      .eq('enviado_por', req.user.id)
+      .is('excluido_em', null)
+      .select(SELECT)
+      .maybeSingle();
     throwIfError(error, { fk: 'canal_id ou tipo_documento_id não existe' });
     if (!data) throw new AppError(404, 'Documento não encontrado');
     res.json(data);
@@ -175,25 +191,48 @@ router.patch(
 // POST /documentos/:id/processar  -> lê o documento com IA e grava os dados extraídos
 router.post(
   '/:id/processar',
-  requirePerfil('admin', 'operador'),
   asyncHandler(async (req, res) => {
-    const documento = await buscarDocumento(requireUuid(req.params.id, 'id'));
+    const documento = await buscarDocumento(requireUuid(req.params.id, 'id'), req.user.id);
     const resultado = await processarDocumento(documento);
     res.json(resultado);
   })
 );
 
-// DELETE /documentos/:id  (só admin; bloqueado se o documento já foi exportado)
+// Exclusão LÓGICA: o documento some de todas as telas do usuário (lista, conferência,
+// assistente e novas planilhas), mas o registro e o arquivo continuam guardados no banco.
+// Planilhas que já foram geradas não mudam.
+async function excluirDocumentos(ids, usuarioId) {
+  const { data, error } = await admin
+    .from('documentos')
+    .update({ excluido_em: new Date().toISOString() })
+    .in('id', ids)
+    .eq('enviado_por', usuarioId)
+    .is('excluido_em', null)
+    .select('id');
+  throwIfError(error);
+  return data.map((d) => d.id);
+}
+
+// POST /documentos/excluir  { "ids": ["...", "..."] }  (até 100 de uma vez)
+router.post(
+  '/excluir',
+  asyncHandler(async (req, res) => {
+    const ids = req.body?.ids;
+    if (!Array.isArray(ids) || !ids.length || ids.length > 100) {
+      throw new AppError(400, 'Envie ids: uma lista de 1 a 100 documentos');
+    }
+    const unicos = [...new Set(ids.map((id, i) => requireUuid(id, `ids[${i}]`)))];
+    const excluidos = await excluirDocumentos(unicos, req.user.id);
+    res.json({ excluidos });
+  })
+);
+
+// DELETE /documentos/:id
 router.delete(
   '/:id',
-  requirePerfil('admin'),
   asyncHandler(async (req, res) => {
-    const documento = await buscarDocumento(requireUuid(req.params.id, 'id'));
-
-    const { error } = await admin.from('documentos').delete().eq('id', documento.id);
-    throwIfError(error, { fk: 'Este documento já foi usado em uma exportação e não pode ser excluído' });
-
-    await admin.storage.from(BUCKET).remove([documento.caminho_arquivo]);
+    const excluidos = await excluirDocumentos([requireUuid(req.params.id, 'id')], req.user.id);
+    if (!excluidos.length) throw new AppError(404, 'Documento não encontrado');
     res.status(204).end();
   })
 );
