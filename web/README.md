@@ -10,12 +10,12 @@ Qualquer pessoa cria a própria conta na tela de login, e cada conta vê só os 
 |---|---|
 | Página inicial, login e cadastro | (antes de entrar) |
 | Visão geral | `/` |
-| Entrada (upload único ou em lote) | `/entrada` |
-| Documentos (lista, filtros, leitura com IA em fila) | `/documentos` |
+| Documentos (envio único ou em lote, lista, filtros, leitura com IA em fila) | `/documentos` (envio aberto: `/documentos?enviar=1`) |
 | Conferência individual (original ao lado da ficha) | `/documentos/:id` |
 | Mesa de conferência (em lote) | `/conferencia` |
-| Assistente IA (perguntas sobre os dados dos documentos) | `/assistente` |
 | Planilhas (exportação XLSX/CSV e histórico) | `/planilhas` |
+
+O **Assistente IA** fica num balão no canto de todas as telas. Com documentos marcados na Conferência ou em Documentos, ele pergunta só sobre os marcados.
 
 ## Rodar
 

@@ -67,7 +67,7 @@ Todas as rotas, exceto `/health` e `/auth/*`, exigem o header `Authorization: Be
 | `POST /auth/login` | Login (e-mail e senha) |
 | `GET /me` | Dados do usuário logado |
 | `POST /documentos/upload-url` | Registra documentos e devolve URLs para envio direto ao Storage |
-| `GET /documentos` | Lista com filtros (`status`, `canal_id`, `tipo_documento_id`, `busca`) |
+| `GET /documentos` | Lista com filtros (`status`, `canal_id`, `tipo_documento_id`, `busca`); `completo=1` já traz os dados extraídos |
 | `POST /documentos/:id/processar` | Lê o documento com IA e grava os dados extraídos |
 | `POST /validacoes` | Aprova, corrige ou rejeita os dados extraídos |
 | `POST /exportacoes` | Gera a planilha (`xlsx` ou `csv`) e devolve o link para baixar |

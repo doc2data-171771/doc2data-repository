@@ -2,12 +2,10 @@ import { useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './lib/auth'
 import { Shell } from './components/Shell'
-import { Assistente } from './pages/Assistente'
 import { Conferencia } from './pages/Conferencia'
 import { Configuracoes } from './pages/Configuracoes'
 import { Documento } from './pages/Documento'
 import { Documentos } from './pages/Documentos'
-import { Entrada } from './pages/Entrada'
 import { Inicio } from './pages/Inicio'
 import { Login } from './pages/Login'
 import { Planilhas } from './pages/Planilhas'
@@ -31,11 +29,12 @@ export default function App() {
       <Routes>
         <Route element={<Shell />}>
           <Route index element={<VisaoGeral />} />
-          <Route path="entrada" element={<Entrada />} />
+          {/* Entrada agora fica dentro de Documentos e o Assistente virou o balão do canto */}
+          <Route path="entrada" element={<Navigate to="/documentos?enviar=1" replace />} />
           <Route path="documentos" element={<Documentos />} />
           <Route path="documentos/:id" element={<Documento />} />
           <Route path="conferencia" element={<Conferencia />} />
-          <Route path="assistente" element={<Assistente />} />
+          <Route path="assistente" element={<Navigate to="/" replace />} />
           <Route path="planilhas" element={<Planilhas />} />
           <Route path="configuracoes" element={<Configuracoes />} />
           <Route path="*" element={<Navigate to="/" replace />} />

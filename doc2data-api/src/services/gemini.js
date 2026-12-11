@@ -22,6 +22,28 @@ function buildPrompt(tipoDocumento) {
   ].join('\n');
 }
 
+const TENTAR_DE_NOVO = new Set([429, 500, 503]);
+
+// Chama o Gemini e tenta de novo quando ele está sobrecarregado (429/500/503), sem passar
+// do prazo total: a função da Vercel é encerrada aos 60 s.
+async function chamarGemini(corpo, { prazoMs = 45000, esperas = [2000, 5000] } = {}) {
+  const fim = Date.now() + prazoMs;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${config.gemini.model}:generateContent`;
+  for (let tentativa = 0; ; tentativa++) {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.gemini.apiKey },
+      body: JSON.stringify(corpo),
+      signal: AbortSignal.timeout(Math.max(1000, fim - Date.now())),
+    });
+    const espera = esperas[tentativa];
+    const semTempo = espera === undefined || Date.now() + espera + 10000 > fim;
+    if (response.ok || !TENTAR_DE_NOVO.has(response.status) || semTempo) return response;
+    await response.body?.cancel();
+    await new Promise((r) => setTimeout(r, espera));
+  }
+}
+
 function parseJson(text) {
   const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
   return JSON.parse(cleaned);
@@ -33,22 +55,16 @@ async function extrairDocumento({ buffer, mimeType, tipoDocumento }) {
     throw new AppError(500, 'GEMINI_API_KEY não configurada no servidor');
   }
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${config.gemini.model}:generateContent`;
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.gemini.apiKey },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
-            { text: buildPrompt(tipoDocumento) },
-            { inline_data: { mime_type: mimeType, data: buffer.toString('base64') } },
-          ],
-        },
-      ],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0 },
-    }),
-    signal: AbortSignal.timeout(45000),
+  const response = await chamarGemini({
+    contents: [
+      {
+        parts: [
+          { text: buildPrompt(tipoDocumento) },
+          { inline_data: { mime_type: mimeType, data: buffer.toString('base64') } },
+        ],
+      },
+    ],
+    generationConfig: { responseMimeType: 'application/json', temperature: 0 },
   });
 
   if (!response.ok) {
@@ -98,15 +114,9 @@ async function perguntarSobreDados({ pergunta, documentos }) {
     pergunta,
   ].join('\n');
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${config.gemini.model}:generateContent`;
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.gemini.apiKey },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.2 },
-    }),
-    signal: AbortSignal.timeout(45000),
+  const response = await chamarGemini({
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0.2 },
   });
   if (!response.ok) {
     const body = await response.text();
@@ -119,4 +129,4 @@ async function perguntarSobreDados({ pergunta, documentos }) {
   return texto;
 }
 
-module.exports = { extrairDocumento, perguntarSobreDados };
+module.exports = { extrairDocumento, perguntarSobreDados, chamarGemini };

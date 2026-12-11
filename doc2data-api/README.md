@@ -73,7 +73,7 @@ Todas as rotas (exceto `/health` e `/auth/*`) exigem o header `Authorization: Be
    ```
    O `dados_extraidos_id` vem em `POST .../processar` ou em `GET /documentos/:id`.
 7. **Exportar:** `POST /exportacoes` com `{ "formato": "xlsx", "documento_ids": ["..."] }` ou `{ "formato": "csv", "todos_validados": true }` → devolve `download_url` (link válido por 1 hora). A planilha usa o dado corrigido na conferência quando houver.
-8. **Assistente:** `POST /assistente` com `{ "pergunta": "Some o valor das notas de novembro", "documento_ids": ["..."] }` (`documento_ids` é opcional) → devolve `{ "resposta": "...", "documentos_analisados": 12 }`. Usa até 100 documentos já lidos pela IA, só da conta logada.
+8. **Assistente:** `POST /assistente` com `{ "pergunta": "Some o valor das notas de novembro", "documento_ids": ["..."] }` (`documento_ids` é opcional) → devolve `{ "resposta": "...", "documentos_analisados": 12, "documentos_total": 12 }`. Usa até 100 documentos já lidos pela IA (os mais recentes), só da conta logada; `documentos_total` maior que `documentos_analisados` indica que ficaram documentos de fora.
 9. **Excluir documentos:** `POST /documentos/excluir` com `{ "ids": ["...", "..."] }` (até 100) ou `DELETE /documentos/:id`. A exclusão é **lógica**: preenche `documentos.excluido_em` e o documento some de todas as rotas (lista, detalhe, conferência, assistente e novas planilhas). O registro e o arquivo continuam no banco; planilhas já geradas não mudam.
 10. **Conta:** `PATCH /conta` `{ "nome" }` muda o nome; `POST /conta/senha` `{ "senha_atual", "nova_senha" }` troca a senha e devolve uma sessão nova; `POST /conta/sair-de-todos` encerra a sessão em todos os aparelhos; `DELETE /conta` `{ "senha" }` exclui a conta (o login é bloqueado, o e-mail fica livre para um novo cadastro e todos os documentos ficam com `excluido_em`; nada é apagado do banco).
 
@@ -92,7 +92,9 @@ Todas as rotas (exceto `/health` e `/auth/*`) exigem o header `Authorization: Be
 | `POST/GET /exportacoes`, `GET /exportacoes/:id/download` | dono da exportação |
 | `POST /assistente` | qualquer logado (analisa só os próprios documentos) |
 
-Filtros de `GET /documentos`: `status`, `canal_id`, `tipo_documento_id`, `busca` (parte do nome), `page`, `limit`. Para a fila de conferência use `?status=extraido`.
+Filtros de `GET /documentos`: `status`, `canal_id`, `tipo_documento_id`, `busca` (parte do nome), `page`, `limit` e `completo=1` (cada documento já vem com processamentos, dados extraídos e validações, sem precisar abrir um por um). Para a fila de conferência use `?status=extraido&completo=1`.
+
+Quando o Gemini responde 429, 500 ou 503 (sobrecarregado), a API tenta de novo até duas vezes, sem passar de 45 s no total.
 
 ## Extração e conferência automática
 

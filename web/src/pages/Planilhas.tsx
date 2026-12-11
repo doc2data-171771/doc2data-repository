@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Download, FileSpreadsheet, FileText } from 'lucide-react'
 import { api, extracaoAtual, type Formato } from '../lib/api'
@@ -26,26 +26,15 @@ export function Planilhas() {
   const [marcados, setMarcados] = useState<Set<string> | null>(null) // null = todos
 
   const validados = useQuery({
-    queryKey: ['documentos', 'validados'],
-    queryFn: () => api.listarDocumentos({ status: 'validado', limit: 100 }),
-  })
-  const detalhes = useQueries({
-    queries: (validados.data?.dados ?? []).map((d) => ({
-      queryKey: ['documento', d.id],
-      queryFn: () => api.obterDocumento(d.id),
-      staleTime: 60_000,
-    })),
+    queryKey: ['documentos', 'validados-com-dados'],
+    queryFn: () => api.listarComDados({ status: 'validado', limit: 100 }),
   })
   const historico = useQuery({ queryKey: ['exportacoes'], queryFn: () => api.listarExportacoes() })
 
   const docs = validados.data?.dados ?? []
   const totalValidados = validados.data?.paginacao.total ?? 0
   const selecionados = marcados ?? new Set(docs.map((d) => d.id))
-  const porId = useMemo(
-    () => Object.fromEntries(detalhes.flatMap((q) => (q.data ? [[q.data.id, extracaoAtual(q.data).dadosFinais]] : []))),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [detalhes.map((q) => q.dataUpdatedAt).join()],
-  )
+  const porId = useMemo(() => Object.fromEntries(docs.map((d) => [d.id, extracaoAtual(d).dadosFinais])), [docs])
   const soma = docs.filter((d) => selecionados.has(d.id)).reduce((a, d) => a + (valorPrincipal(porId[d.id]) ?? 0), 0)
 
 
@@ -220,7 +209,6 @@ export function Planilhas() {
                       </p>
                       <p className="text-[11.5px] text-ink-3 truncate">
                         {fmt.dataHora(e.created_at)}
-                        {e.solicitante && ` · ${e.solicitante.nome}`}
                       </p>
                     </div>
                     {e.status === 'gerado' ? (

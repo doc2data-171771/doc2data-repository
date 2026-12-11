@@ -7,7 +7,7 @@ import { api, ARQUIVOS_ACEITOS, TAMANHO_MAXIMO, type UploadPreparado } from '../
 import { nomeCanal, useCatalogos } from '../lib/consultas'
 import { fmt } from '../lib/format'
 import { useProcessador } from '../lib/processador'
-import { Botao, BotaoLink, Cabecalho, Painel, Rotulo, Seletor, mensagemDe, useAvisos } from '../components/ui'
+import { Botao, Painel, Rotulo, Seletor, mensagemDe, useAvisos } from '../components/ui'
 import { usePreferencias } from '../lib/preferencias'
 
 type Etapa = 'pronto' | 'invalido' | 'enviando' | 'enviado' | 'falhou'
@@ -36,7 +36,8 @@ async function emParalelo<T>(itens: T[], limite: number, fn: (t: T) => Promise<v
   )
 }
 
-export function Entrada() {
+/** Área de envio de documentos, aberta no topo da tela Documentos. */
+export function Entrada({ aoFechar }: { aoFechar: () => void }) {
   const qc = useQueryClient()
   const avisar = useAvisos()
   const { enfileirar } = useProcessador()
@@ -127,12 +128,16 @@ export function Entrada() {
   }
 
   return (
-    <>
-      <Cabecalho
-        sobretitulo="Etapa 1 · Entrada"
-        titulo="Receber documentos"
-        descricao="Solte aqui o que chegou por WhatsApp, e-mail ou qualquer outro canal. Um arquivo ou um lote inteiro."
-      />
+    <section aria-labelledby="titulo-envio" className="mb-8 p-5 rounded-[12px] border border-rule bg-paper/40">
+      <div className="flex items-start justify-between gap-4 mb-4">
+        <div>
+          <h2 id="titulo-envio" className="text-[15px] font-semibold">Enviar documentos</h2>
+          <p className="text-[13px] text-ink-3 mt-0.5">Solte aqui o que chegou por WhatsApp, e-mail ou qualquer outro canal. Um arquivo ou um lote inteiro.</p>
+        </div>
+        <button onClick={aoFechar} disabled={enviando} className="p-1.5 rounded-[6px] text-ink-3 hover:text-ink hover:bg-sunk disabled:opacity-40" aria-label="Fechar envio">
+          <X className="size-4" />
+        </button>
+      </div>
 
       <div className="grid lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start">
         <div className="space-y-4">
@@ -224,17 +229,17 @@ export function Entrada() {
           {enviados.length > 0 && !enviando && (
             <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 rounded-[10px] bg-ok-soft border border-ok/25">
               <p className="text-sm text-ok">
-                <strong>{enviados.length}</strong> na mesa. {lerAgora ? 'A IA já está lendo — acompanhe em Documentos.' : 'Dispare a leitura em Documentos.'}
+                <strong>{enviados.length}</strong> na mesa. {lerAgora ? 'A IA já está lendo: acompanhe na lista abaixo.' : 'Dispare a leitura na lista abaixo.'}
               </p>
-              <BotaoLink para="/documentos" tamanho="sm">
-                Ir para Documentos
-              </BotaoLink>
+              <Botao tamanho="sm" onClick={aoFechar}>
+                Fechar
+              </Botao>
             </div>
           )}
         </div>
 
         {/* Opções do lote */}
-        <Painel titulo="Deste lote" className="lg:sticky lg:top-10">
+        <Painel titulo="Deste lote" >
           <div className="p-5 space-y-5">
             <div>
               <Rotulo htmlFor="canal">Chegou por</Rotulo>
@@ -282,6 +287,6 @@ export function Entrada() {
           </div>
         </Painel>
       </div>
-    </>
+    </section>
   )
 }

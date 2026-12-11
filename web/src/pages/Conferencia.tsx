@@ -3,11 +3,12 @@
 
 import { Fragment, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { AlertTriangle, ArrowRight, Check, CheckCheck, Filter } from 'lucide-react'
 import { api, extracaoAtual, type DocumentoDetalhe } from '../lib/api'
 import { alertaDoCampo, alertasDoServidor, exibirValor, fmt, LIMIAR_CONFIANCA, partePrincipal, valorPrincipal } from '../lib/format'
+import { useFocoAssistente } from '../components/AssistenteFlutuante'
 import { Botao, BotaoLink, Caixa, Cabecalho, Carregando, Confianca, Falha, Painel, Vazio, mensagemDe, useAvisos } from '../components/ui'
 
 const LIMITE = 50
@@ -46,24 +47,11 @@ export function Conferencia() {
   const [aberto, setAberto] = useState<string | null>(null)
 
   const lista = useQuery({
-    queryKey: ['documentos', 'fila-conferencia'],
-    queryFn: () => api.listarDocumentos({ status: 'extraido', limit: LIMITE }),
+    queryKey: ['documentos', 'conferencia-com-dados'],
+    queryFn: () => api.listarComDados({ status: 'extraido', limit: LIMITE }),
   })
-  // A listagem não traz os dados extraídos; buscamos o detalhe de cada um.
-  const detalhes = useQueries({
-    queries: (lista.data?.dados ?? []).map((d) => ({
-      queryKey: ['documento', d.id],
-      queryFn: () => api.obterDocumento(d.id),
-      staleTime: 30_000,
-    })),
-  })
-
-  const carregandoDetalhes = detalhes.some((q) => q.isLoading)
-  const linhas = useMemo(
-    () => detalhes.flatMap((q) => (q.data && q.data.status === 'extraido' ? [montarLinha(q.data)] : [])),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [detalhes.map((q) => q.dataUpdatedAt).join()],
-  )
+  const linhas = useMemo(() => (lista.data?.dados ?? []).map(montarLinha), [lista.data])
+  useFocoAssistente([...marcados])
   const precisaAtencao = (l: Linha) => l.alertas > 0 || (l.confianca !== null && l.confianca < LIMIAR_CONFIANCA)
   const visiveis = soAtencao ? linhas.filter(precisaAtencao) : linhas
   const qtdAtencao = linhas.filter(precisaAtencao).length
@@ -112,7 +100,7 @@ export function Conferencia() {
 
       {lista.isError && <Falha erro={lista.error} tentar={() => lista.refetch()} />}
 
-      {lista.isLoading || (carregandoDetalhes && linhas.length === 0) ? (
+      {lista.isLoading ? (
         <Carregando texto="Reunindo os documentos lidos…" />
       ) : lista.data?.dados.length === 0 ? (
         <Vazio titulo="Mesa limpa." icone={<CheckCheck className="size-8" />}>

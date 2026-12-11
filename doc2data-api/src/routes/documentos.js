@@ -15,6 +15,8 @@ const { processarDocumento } = require('../services/extracao');
 const router = express.Router();
 const BUCKET = config.buckets.documentos;
 const SELECT = '*, canais(id, nome), tipos_documento(id, nome), enviado:profiles(id, nome)';
+const SELECT_COMPLETO = `${SELECT}, processamentos(*, dados_extraidos(*, validacoes(*, validador:profiles(id, nome))))`;
+const porInicioDesc = (a, b) => new Date(b.iniciado_em) - new Date(a.iniciado_em);
 
 // Cada usuário só enxerga os documentos que ele mesmo enviou.
 async function buscarDocumento(id, usuarioId) {
@@ -104,13 +106,15 @@ router.post(
   })
 );
 
-// GET /documentos?status=&canal_id=&tipo_documento_id=&busca=&page=&limit=
+// GET /documentos?status=&canal_id=&tipo_documento_id=&busca=&page=&limit=&completo=1
+// completo=1 já traz os dados extraídos de cada documento (evita uma requisição por documento).
 router.get(
   '/',
   asyncHandler(async (req, res) => {
     const { page, limit, from, to } = parsePagination(req.query);
 
-    let query = admin.from('documentos').select(SELECT, { count: 'exact' })
+    const completo = req.query.completo === '1';
+    let query = admin.from('documentos').select(completo ? SELECT_COMPLETO : SELECT, { count: 'exact' })
       .eq('enviado_por', req.user.id)
       .is('excluido_em', null);
 
@@ -131,6 +135,7 @@ router.get(
 
     const { data, error, count } = await query.order('data_envio', { ascending: false }).range(from, to);
     throwIfError(error);
+    if (completo) data.forEach((d) => (d.processamentos = (d.processamentos || []).sort(porInicioDesc)));
 
     res.json({ dados: data, paginacao: { page, limit, total: count } });
   })
@@ -144,7 +149,7 @@ router.get(
     const { data, error } = await admin
       .from('documentos')
       .select(
-        `${SELECT}, processamentos(*, dados_extraidos(*, validacoes(*, validador:profiles(id, nome))))`
+        SELECT_COMPLETO
       )
       .eq('id', id)
       .eq('enviado_por', req.user.id)
@@ -153,9 +158,7 @@ router.get(
     throwIfError(error);
     if (!data) throw new AppError(404, 'Documento não encontrado');
 
-    data.processamentos = (data.processamentos || []).sort(
-      (a, b) => new Date(b.iniciado_em) - new Date(a.iniciado_em)
-    );
+    data.processamentos = (data.processamentos || []).sort(porInicioDesc);
     data.download_url = await urlAssinada(data.caminho_arquivo, data.nome_arquivo);
     res.json(data);
   })

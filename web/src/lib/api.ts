@@ -131,6 +131,8 @@ export interface Backend {
   me(): Promise<Usuario>
   listarDocumentos(f?: FiltroDocumentos): Promise<Paginado<Documento>>
   obterDocumento(id: string): Promise<DocumentoDetalhe>
+  /** Igual a listarDocumentos, mas cada documento já vem com os dados extraídos (sem download_url). */
+  listarComDados(f?: FiltroDocumentos): Promise<Paginado<DocumentoDetalhe>>
   atualizarDocumento(id: string, dados: { tipo_documento_id?: string | null; canal_id?: string | null }): Promise<Documento>
   excluirDocumento(id: string): Promise<void>
   /** Exclusão lógica: some da visão do usuário, mas continua guardado no banco. */
@@ -150,7 +152,7 @@ export interface Backend {
   sairDeTodos(): Promise<void>
   excluirConta(senha: string): Promise<void>
   /** Assistente: a IA analisa os dados extraídos dos documentos do usuário e responde à instrução. */
-  perguntar(pergunta: string, documentoIds?: string[]): Promise<{ resposta: string; documentos_analisados: number }>
+  perguntar(pergunta: string, documentoIds?: string[]): Promise<{ resposta: string; documentos_analisados: number; documentos_total: number }>
 }
 
 export class ApiError extends Error {
@@ -271,6 +273,7 @@ export const apiReal: Backend = {
 
   listarDocumentos: (f = {}) => request(`/documentos${qs({ ...f })}`),
   obterDocumento: (id) => request(`/documentos/${id}`),
+  listarComDados: (f = {}) => request(`/documentos${qs({ ...f, completo: 1 })}`),
   atualizarDocumento: (id, dados) => request(`/documentos/${id}`, { method: 'PATCH', body: json(dados) }),
   excluirDocumento: (id) => request(`/documentos/${id}`, { method: 'DELETE' }),
   excluirDocumentos: (ids) => request('/documentos/excluir', { method: 'POST', body: json({ ids }) }),

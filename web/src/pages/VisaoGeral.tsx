@@ -2,25 +2,15 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowUpRight, Inbox, ScanLine } from 'lucide-react'
 import clsx from 'clsx'
-import { api, type StatusDocumento } from '../lib/api'
+import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { nomeCanal, useContagens } from '../lib/consultas'
-import { fmt, STATUS } from '../lib/format'
+import { fmt } from '../lib/format'
 import { BotaoLink, Cabecalho, Carregando, Falha, Painel, SeloStatus, Vazio } from '../components/ui'
 
 function saudacao() {
   const h = new Date().getHours()
   return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'
-}
-
-const ORDEM: StatusDocumento[] = ['recebido', 'processando', 'extraido', 'validado', 'rejeitado', 'erro']
-const COR_BARRA: Record<StatusDocumento, string> = {
-  recebido: 'bg-rule-strong',
-  processando: 'bg-info',
-  extraido: 'bg-warn',
-  validado: 'bg-ok',
-  rejeitado: 'bg-err/60',
-  erro: 'bg-err',
 }
 
 export function VisaoGeral() {
@@ -29,7 +19,6 @@ export function VisaoGeral() {
   const recentes = useQuery({ queryKey: ['documentos', 'recentes'], queryFn: () => api.listarDocumentos({ limit: 8 }) })
 
   const c = contagens.data?.porStatus
-  const total = contagens.data?.total ?? 0
   const primeiroNome = usuario?.nome.split(' ')[0] ?? ''
 
   return (
@@ -50,7 +39,7 @@ export function VisaoGeral() {
         }
         acoes={
           <>
-            <BotaoLink para="/entrada" icone={<Inbox className="size-4" />}>
+            <BotaoLink para="/documentos?enviar=1" icone={<Inbox className="size-4" />}>
               Enviar documentos
             </BotaoLink>
             <BotaoLink para="/conferencia" variante="primario" icone={<ScanLine className="size-4" />}>
@@ -67,9 +56,9 @@ export function VisaoGeral() {
         {(
           [
             ['A conferir', c?.extraido, 'text-warn', 'bg-warn', '/conferencia'],
-            ['Na leitura', c ? c.recebido + c.processando : undefined, 'text-info', 'bg-info', '/documentos?status=recebido'],
+            ['Para ler', c?.recebido, 'text-info', 'bg-info', '/documentos?status=recebido'],
             ['Conferidos', c?.validado, 'text-ok', 'bg-ok', '/planilhas'],
-            ['Falhas', c ? c.erro + c.rejeitado : undefined, 'text-err', 'bg-err', '/documentos?status=erro'],
+            ['Falharam na leitura', c?.erro, 'text-err', 'bg-err', '/documentos?status=erro'],
           ] as const
         ).map(([rotulo, valor, cor, ponto, para]) => (
           <Link
@@ -87,7 +76,7 @@ export function VisaoGeral() {
         ))}
       </div>
 
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-6">
+      <div>
         <Painel
           titulo="Chegaram por último"
           acoes={
@@ -125,29 +114,6 @@ export function VisaoGeral() {
           </ul>
         </Painel>
 
-        <Painel titulo="Onde estão os documentos" sub={`${total} no total`}>
-          <div className="p-5">
-            {contagens.isLoading ? (
-              <Carregando />
-            ) : (
-              <>
-                <div className="flex h-2.5 rounded-full overflow-hidden bg-rule mb-5" aria-hidden>
-                  {total > 0 &&
-                    ORDEM.map((s) => (c?.[s] ? <span key={s} className={COR_BARRA[s]} style={{ width: `${(c[s] / total) * 100}%` }} /> : null))}
-                </div>
-                <dl className="space-y-2.5">
-                  {ORDEM.map((s) => (
-                    <div key={s} className="flex items-center gap-3 text-sm">
-                      <span className={clsx('size-2.5 rounded-sm', COR_BARRA[s])} />
-                      <dt className="flex-1 text-ink-2">{STATUS[s].rotulo}</dt>
-                      <dd className="font-mono tnum">{c?.[s] ?? 0}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </>
-            )}
-          </div>
-        </Painel>
       </div>
     </>
   )

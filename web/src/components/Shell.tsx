@@ -1,13 +1,14 @@
 import { type ReactNode } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import clsx from 'clsx'
-import { FileStack, Inbox, LayoutGrid, LogOut, Moon, ScanLine, Settings, Sheet, Sparkles, Sun } from 'lucide-react'
+import { FileStack, LayoutGrid, LogOut, Moon, ScanLine, Settings, Sheet, Sun } from 'lucide-react'
 import { MODO_DEMO } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useContagens } from '../lib/consultas'
 import { fmt } from '../lib/format'
 import { definirPreferencia, temaEfetivo, usePreferencias } from '../lib/preferencias'
 import { useProcessador } from '../lib/processador'
+import { AssistenteFlutuante } from './AssistenteFlutuante'
 import { Logo } from './ui'
 
 function ItemNav({ para, icone, children, contador, destaque }: { para: string; icone: ReactNode; children: ReactNode; contador?: number; destaque?: boolean }) {
@@ -60,16 +61,12 @@ export function Shell() {
     <>
       <Secao titulo="Trabalho">
         <ItemNav para="/" icone={<LayoutGrid />}>Visão geral</ItemNav>
-        <ItemNav para="/entrada" icone={<Inbox />}>Entrada</ItemNav>
         <ItemNav para="/documentos" icone={<FileStack />} contador={ativos || undefined}>
           Documentos
         </ItemNav>
         <ItemNav para="/conferencia" icone={<ScanLine />} contador={aConferir} destaque>
           Conferência
         </ItemNav>
-      </Secao>
-      <Secao titulo="Dados">
-        <ItemNav para="/assistente" icone={<Sparkles />}>Assistente IA</ItemNav>
         <ItemNav para="/planilhas" icone={<Sheet />}>Planilhas</ItemNav>
       </Secao>
       <Secao titulo="Conta">
@@ -140,12 +137,14 @@ export function Shell() {
 
       {/* Conteúdo em um painel recuado, como no Linear */}
       <div className="min-w-0 lg:py-2 lg:pr-2">
-        <main className="lg:min-h-[calc(100dvh-16px)] painel-luz lg:bg-sheet lg:border lg:border-rule lg:rounded-[12px] lg:shadow-[0_1px_3px_rgb(0_0_0/0.04)] px-4 sm:px-8 lg:px-10 py-6 lg:py-8">
+        <main className="lg:min-h-[calc(100dvh-16px)] painel-luz lg:bg-sheet lg:border lg:border-rule lg:rounded-[12px] lg:shadow-[0_1px_3px_rgb(0_0_0/0.04)] px-4 sm:px-8 lg:px-10 pt-6 lg:pt-8 pb-24">
           <div className="max-w-[1240px] mx-auto">
             <Outlet />
           </div>
         </main>
       </div>
+
+      <AssistenteFlutuante />
     </div>
   )
 }

@@ -290,6 +290,11 @@ export function criarMock(): Backend {
       }
     },
 
+    async listarComDados(f = {}) {
+      const r = await this.listarDocumentos(f)
+      return { ...r, dados: r.dados.map((d) => structuredClone({ ...d, processamentos: achar(d.id).processamentos, download_url: null }) as DocumentoDetalhe) }
+    },
+
     async obterDocumento(id) {
       await espera(150)
       const r = achar(id)
@@ -492,6 +497,7 @@ export function criarMock(): Backend {
           ...linhas,
         ].join('\n'),
         documentos_analisados: lidos.length,
+        documentos_total: lidos.length,
       }
     },
   }

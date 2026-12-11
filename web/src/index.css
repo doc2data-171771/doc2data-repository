@@ -39,7 +39,7 @@
   --sunk: #efeff1;
   --ink: #0f1011;
   --ink-2: #4b4e57;
-  --ink-3: #8a8f98;
+  --ink-3: #666b73; /* 4,5:1 sobre --sunk (WCAG AA) */
   --rule: #e6e6e9;
   --rule-strong: #d4d4d9;
   --stamp: #5e6ad2;
@@ -64,7 +64,7 @@
   --sunk: #1a1b1e;
   --ink: #f7f8f8;
   --ink-2: #b0b4bb;
-  --ink-3: #6b6f76;
+  --ink-3: #80848c; /* 4,5:1 sobre --sunk (WCAG AA) */
   --rule: #1d1e21;
   --rule-strong: #2a2b30;
   --stamp: #7c7fff;

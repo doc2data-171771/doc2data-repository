@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { ChevronLeft, ChevronRight, RotateCw, Search, Sparkles, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, RotateCw, Search, Sparkles, Trash2, Upload } from 'lucide-react'
 import { api, type StatusDocumento } from '../lib/api'
 import { nomeCanal, useCatalogos, useContagens } from '../lib/consultas'
 import { fmt, STATUS } from '../lib/format'
 import { useProcessador } from '../lib/processador'
 import { ExcluirDocumentos, type DocParaExcluir } from '../components/ExcluirDocumentos'
+import { useFocoAssistente } from '../components/AssistenteFlutuante'
+import { Entrada } from './Entrada'
 import { Botao, Caixa, Cabecalho, Carregando, Entrada as Campo, Falha, Painel, Seletor, SeloStatus, Vazio, useAvisos } from '../components/ui'
 
 const ABAS: (StatusDocumento | '')[] = ['', 'recebido', 'processando', 'extraido', 'validado', 'rejeitado', 'erro']
@@ -67,6 +69,8 @@ export function Documentos() {
   const marcados = docs.filter((d) => selecionados.has(d.id))
   // Dos marcados, só "recebido" e "erro" podem ir para a leitura
   const marcadosLegiveis = marcados.filter((d) => LEGIVEIS.includes(d.status) && !estados[d.id])
+  const abrirEnvio = params.get('enviar') === '1'
+  useFocoAssistente(marcados.map((d) => d.id))
 
   function lerSelecionados() {
     const ids = marcadosLegiveis.map((d) => d.id)
@@ -86,11 +90,17 @@ export function Documentos() {
   return (
     <>
       <Cabecalho
-        sobretitulo="Etapa 2 · Leitura"
+        sobretitulo="Etapas 1 e 2 · Entrada e leitura"
         titulo="Documentos"
-        descricao="Tudo o que entrou, em que pé está, e a leitura pela IA."
+        descricao="Envie documentos, acompanhe em que pé está cada um e dispare a leitura pela IA."
         acoes={
-          marcados.length > 0 && (
+          marcados.length === 0 ? (
+            !abrirEnvio && (
+              <Botao variante="primario" onClick={() => mudar({ enviar: '1' })} icone={<Upload className="size-4" />}>
+                Enviar documentos
+              </Botao>
+            )
+          ) : (
             <>
               <span className="text-[12.5px] text-ink-3 mr-1">
                 {marcados.length} {marcados.length === 1 ? 'marcado' : 'marcados'}
@@ -107,6 +117,8 @@ export function Documentos() {
           )
         }
       />
+
+      {abrirEnvio && <Entrada aoFechar={() => mudar({ enviar: null })} />}
 
       {/* Abas de status */}
       <div className="flex gap-1 overflow-x-auto border-b border-rule mb-5 -mx-1 px-1">
