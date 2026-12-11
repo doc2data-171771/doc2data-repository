@@ -207,9 +207,14 @@ export function AssistenteFlutuante() {
         aria-expanded={aberto}
         aria-label={aberto ? 'Fechar assistente IA' : 'Abrir assistente IA'}
         title="Assistente IA"
-        className="fixed z-40 bottom-4 right-4 sm:right-6 size-12 rounded-full grid place-items-center bg-gradient-to-br from-stamp to-[#a855f7] text-white shadow-lg hover:brightness-110 transition"
+        className="group fixed z-40 bottom-4 right-4 sm:right-6 h-12 px-3.5 sm:pr-5 rounded-full flex items-center gap-2 bg-gradient-to-br from-stamp to-[#a855f7] text-white font-medium text-[14px] ring-4 ring-stamp/25 shadow-[0_8px_30px_-4px_rgb(124_127_255/0.6)] transition duration-200 motion-safe:hover:-translate-y-0.5 motion-safe:hover:scale-105 hover:ring-8 hover:shadow-[0_12px_40px_-4px_rgb(168_85_247/0.75)]"
       >
-        {aberto ? <X className="size-5" /> : <Sparkles className="size-5" />}
+        {aberto ? (
+          <X className="size-5" />
+        ) : (
+          <Sparkles className="size-5 transition-transform duration-300 motion-safe:group-hover:rotate-[20deg] motion-safe:group-hover:scale-125" />
+        )}
+        <span className="hidden sm:inline">{aberto ? 'Fechar' : 'Pergunte à IA'}</span>
         {!aberto && marcados.length > 0 && (
           <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-sheet text-stamp border border-stamp text-[11px] font-semibold grid place-items-center tnum">
             {marcados.length}

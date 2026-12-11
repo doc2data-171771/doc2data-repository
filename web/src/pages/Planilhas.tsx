@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Download, FileSpreadsheet, FileText } from 'lucide-react'
+import { Download, FileSpreadsheet, FileText, Trash2 } from 'lucide-react'
 import { api, extracaoAtual, type Formato } from '../lib/api'
 import { nomeCanal } from '../lib/consultas'
 import { fmt, partePrincipal, valorPrincipal } from '../lib/format'
 import { Botao, Caixa, Cabecalho, Carregando, Falha, Painel, Selo, Vazio, mensagemDe, useAvisos } from '../components/ui'
 import { usePreferencias } from '../lib/preferencias'
+import { ExcluirDocumentos, type DocParaExcluir } from '../components/ExcluirDocumentos'
 
 function baixar(url: string) {
   const a = document.createElement('a')
@@ -24,6 +25,7 @@ export function Planilhas() {
   const { formatoPlanilha } = usePreferencias()
   const [formato, setFormato] = useState<Formato>(formatoPlanilha)
   const [marcados, setMarcados] = useState<Set<string> | null>(null) // null = todos
+  const [excluindo, setExcluindo] = useState<DocParaExcluir[] | null>(null)
 
   const validados = useQuery({
     queryKey: ['documentos', 'validados-com-dados'],
@@ -100,7 +102,8 @@ export function Planilhas() {
                     <th className="px-2 py-3 font-medium">Arquivo</th>
                     <th className="px-2 py-3 font-medium hidden md:table-cell">Tipo</th>
                     <th className="px-2 py-3 font-medium hidden lg:table-cell">Emitente / pessoa</th>
-                    <th className="pl-2 pr-5 py-3 font-medium text-right">Valor</th>
+                    <th className="px-2 py-3 font-medium text-right">Valor</th>
+                    <th className="pl-2 pr-5 py-3 w-8" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-rule">
@@ -126,7 +129,17 @@ export function Planilhas() {
                         </td>
                         <td className="px-2 py-2.5 hidden md:table-cell text-ink-2 whitespace-nowrap">{d.tipos_documento?.nome ?? '—'}</td>
                         <td className="px-2 py-2.5 hidden lg:table-cell text-ink-2 max-w-[200px] truncate">{partePrincipal(dados) ?? '—'}</td>
-                        <td className="pl-2 pr-5 py-2.5 text-right font-mono tnum whitespace-nowrap">{v !== null ? fmt.moeda(v) : <span className="text-ink-3">—</span>}</td>
+                        <td className="px-2 py-2.5 text-right font-mono tnum whitespace-nowrap">{v !== null ? fmt.moeda(v) : <span className="text-ink-3">—</span>}</td>
+                        <td className="pl-2 pr-5 py-2.5 text-right">
+                          <button
+                            onClick={() => setExcluindo([d])}
+                            className="p-1.5 rounded-[6px] text-ink-3 hover:text-err hover:bg-err-soft transition-colors"
+                            aria-label={`Excluir ${d.nome_arquivo}`}
+                            title="Excluir"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </td>
                       </tr>
                     )
                   })}
@@ -134,7 +147,7 @@ export function Planilhas() {
                 {soma > 0 && (
                   <tfoot>
                     <tr className="border-t-2 border-ink">
-                      <td colSpan={5} className="px-5 py-3">
+                      <td colSpan={6} className="px-5 py-3">
                         <div className="flex justify-between text-sm">
                           <span className="text-ink-2">Soma dos valores selecionados</span>
                           <span className="font-mono tnum font-semibold">{fmt.moeda(soma)}</span>
@@ -148,7 +161,7 @@ export function Planilhas() {
           )}
         </Painel>
 
-        <div className="space-y-6 lg:sticky lg:top-10">
+        <div className="space-y-6 lg:sticky lg:top-20">
           <Painel titulo="Gerar planilha">
             <div className="p-5 space-y-4">
               <fieldset>
@@ -188,6 +201,17 @@ export function Planilhas() {
                   ? `Exportar todos os ${totalValidados}`
                   : `Exportar ${selecionados.size} ${selecionados.size === 1 ? 'documento' : 'documentos'}`}
               </Botao>
+              {/* só com seleção feita à mão, para não excluir "todos" sem querer */}
+              {marcados !== null && selecionados.size > 0 && (
+                <Botao
+                  variante="perigo"
+                  className="w-full"
+                  onClick={() => setExcluindo(docs.filter((d) => selecionados.has(d.id)))}
+                  icone={<Trash2 className="size-4" />}
+                >
+                  Excluir {selecionados.size} {selecionados.size === 1 ? 'selecionado' : 'selecionados'}
+                </Botao>
+              )}
               <p className="text-[11.5px] text-ink-3 leading-relaxed">
                 Uma linha por documento, com arquivo, tipo, canal, datas, confiança e os campos conferidos (já com as correções feitas na conferência).
               </p>
@@ -225,6 +249,13 @@ export function Planilhas() {
           </Painel>
         </div>
       </div>
+      {excluindo && (
+        <ExcluirDocumentos
+          docs={excluindo}
+          aoFechar={() => setExcluindo(null)}
+          aoExcluir={(ids) => setMarcados((m) => (m ? new Set([...m].filter((id) => !ids.includes(id))) : m))}
+        />
+      )}
     </>
   )
 }
